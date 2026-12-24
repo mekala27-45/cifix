@@ -1,0 +1,1 @@
+{"description":"CI failure explainer with provider aware log parsing, ranked root causes, fix plans, and rerun advice.","engines":{"node":">=22"},"license":"MIT","name":"cifix","scripts":{"demo":"node src/cli.ts demo","eval":"node src/cli.ts eval","test":"node --test"},"type":"module","version":"0.1.0"}
