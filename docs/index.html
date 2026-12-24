@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cifix live demo</title>
+<style>
+:root{--ink:#101828;--muted:#52607a;--card:#fff;--line:#e3e8f2;--bad:#d92d20;--warn:#b54708;--ok:#067647;--accent:#6d28d9}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#f4f6fb}
+.hero{background:linear-gradient(125deg,#1e1b4b,#6d28d9 55%,#db2777);color:#fff;padding:56px 20px 84px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 65%);right:-120px;top:-160px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+.hero h1{font-size:clamp(2.4rem,6vw,4rem);margin:0 0 10px;letter-spacing:-.02em}
+.hero p{font-size:1.15rem;max-width:640px;margin:0;color:#e9e4ff;line-height:1.55}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:-52px auto 26px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 12px 30px rgba(16,24,40,.10)}
+.stat b{font-size:1.7rem;display:block}.stat span{color:var(--muted);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;margin:0 auto 20px;box-shadow:0 8px 24px rgba(16,24,40,.06)}
+.presets{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;cursor:pointer;transition:transform .15s,background .15s}
+button:hover{transform:translateY(-1px)}button:focus-visible,textarea:focus-visible{outline:3px solid #a78bfa;outline-offset:2px}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:650}
+button[aria-pressed="true"]{background:#ede9fe;border-color:var(--accent);color:#4c1d95;font-weight:650}
+textarea{width:100%;min-height:170px;border:1px solid var(--line);border-radius:12px;padding:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem;line-height:1.5;background:#0b1020;color:#dbe4ff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.cause{border:1px solid var(--line);border-left:6px solid var(--bad);border-radius:14px;padding:16px;background:#fff}
+.cause.cascade{border-left-color:#f79009;opacity:.88}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#fef3f2;color:var(--bad)}
+.badge.cascade{background:#fffaeb;color:var(--warn)}.badge.ok{background:#ecfdf3;color:var(--ok)}
+.bar{height:8px;background:#eef1f7;border-radius:99px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#6d28d9,#db2777);border-radius:99px;transition:width .7s ease}
+.evidence{font-family:ui-monospace,Menlo,monospace;font-size:.8rem;background:#f8f9fc;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere}
+.timeline{list-style:none;margin:0;padding:0 0 0 18px;border-left:3px solid #ddd6fe}
+.timeline li{position:relative;padding:7px 0 7px 12px;color:var(--muted)}
+.timeline li::before{content:"";position:absolute;left:-26px;top:13px;width:11px;height:11px;border-radius:50%;background:var(--accent)}
+.timeline li.error::before{background:var(--bad)}
+.timeline b{color:var(--ink)}
+.verdict{font-size:1.05rem;line-height:1.6}
+footer{text-align:center;color:var(--muted);padding:8px 20px 42px}footer a{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<h1>cifix</h1>
+<p>Red job, real answer. Paste a failed CI log and get the ranked root cause with quoted evidence, an ordered fix plan, and a clear verdict on whether a rerun is worth it.</p>
+</div></header>
+<main class="wrap">
+<section class="stats" aria-label="Summary">
+<div class="stat"><b id="statClass">test</b><span>root cause class</span></div>
+<div class="stat"><b id="statScore">93</b><span>root cause score</span></div>
+<div class="stat"><b id="statSteps">3</b><span>steps parsed</span></div>
+<div class="stat"><b id="statSecrets">1</b><span>secrets redacted</span></div>
+</section>
+<section class="card">
+<h2>Try a failed log</h2>
+<div class="presets" role="group" aria-label="Preset logs">
+<button data-preset="test" aria-pressed="true">Test failure</button>
+<button data-preset="compile" aria-pressed="false">Compile cascade</button>
+<button data-preset="network" aria-pressed="false">Network drop</button>
+<button data-preset="flaky" aria-pressed="false">Flaky test</button>
+</div>
+<label for="log" class="verdict">Job log</label>
+<textarea id="log" spellcheck="false"></textarea>
+<p><button class="primary" id="explain">Explain this failure</button></p>
+<p class="verdict" id="summary" aria-live="polite"></p>
+</section>
+<section class="card"><h2>Ranked causes</h2><div class="grid" id="causes"></div></section>
+<section class="card"><h2>Log timeline</h2><ul class="timeline" id="timeline"></ul></section>
+<section class="card"><h2>Rerun verdict</h2><p class="verdict" id="rerun"></p></section>
+</main>
+<footer>Built by Ajay Mekala. Source: <a href="https://github.com/mekala27-45/cifix">github.com/mekala27-45/cifix</a></footer>
+<script>
+const PRESETS={
+test:`2026-12-22T21:00:01Z ##[group]Run actions/checkout@v4
+2026-12-22T21:00:06Z ##[group]Run npm ci
+added 412 packages in 34s
+2026-12-22T21:00:42Z ##[group]Run npm test
+PASS src/cart.test.ts
+FAIL src/checkout.test.ts
+AssertionError: expected total 42.00 to equal 39.99
+Authorization: Bearer sampletoken1234567890
+Tests: 1 failed, 87 passed, 88 total
+##[error]Process completed with exit code 1.`,
+compile:`##[group]Run npm run build
+src/app.ts(12,5): error TS2345: Argument of type string is not assignable
+src/app.ts(20,3): error TS1005: semicolon expected
+FAIL src/app.test.ts
+Tests: 4 failed, 2 passed
+##[error]Process completed with exit code 2.`,
+network:`Running with gitlab-runner 17.0.0
+section_start:1:install
+Downloading packages from registry
+read ECONNRESET while downloading artifact bundle
+ERROR: Job failed: exit code 1`,
+flaky:`##[group]Run npm test
+FAIL src/sync.test.ts flaky test detected, passed on retry 2
+Tests: 1 failed, 120 passed
+##[error]Process completed with exit code 1.`};
+const RULES=[
+["timeout","Job or step timed out",95,/timed out|maximum execution time/i],
+["flaky","Flaky test signal",92,/flaky|passed on retry/i],
+["resource","Runner ran out of resources",94,/out of memory|no space left/i],
+["permission","Permission or credential failure",93,/permission denied|403 Forbidden|401 Unauthorized/i],
+["network","Network failure",90,/ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|503 Service/i],
+["dependency","Dependency install failure",91,/npm ERR! 404|No matching distribution|failed to select a version/i],
+["compile","Compile or type error",90,/error TS\d+:|error\[E\d+\]:|SyntaxError:/],
+["lint","Lint or format failure",88,/eslint|prettier|lint failed/i],
+["test","Test failure",89,/FAIL.*test|AssertionError|\d+ failed/i]];
+const ADVICE={network:["Rerun is reasonable once. A second identical drop means fix retries and caching.",true],
+flaky:["Rerun to unblock, then quarantine the flaky test with an owner.",true],
+test:["Do not rerun unchanged. This failure is deterministic. Fix first, then push.",false],
+compile:["Do not rerun unchanged. Fix the first compiler error, later ones often cascade.",false]};
+function explain(){
+  let text=document.getElementById("log").value;
+  let secrets=0;
+  text=text.replace(/Bearer\s+\S+/gi,()=>{secrets++;return "Bearer [redacted]";})
+           .replace(/\bghp_[A-Za-z0-9]{20,}\b/g,()=>{secrets++;return "[redacted token]";})
+           .replace(/\b(password|api[_-]?key)\s*[:=]\s*\S+/gi,(m,k)=>{secrets++;return k+"=[redacted]";});
+  const lines=text.split("\n");
+  const found=new Map();const timeline=[];let steps=0;
+  lines.forEach((raw,i)=>{
+    const line=raw.replace(/^\S+Z\s/,"");
+    const group=line.match(/^##\[group\](.+)/)||line.match(/^section_start:\d+:(\w+)/);
+    if(group){steps++;timeline.push(["step",group[1],i+1]);}
+    if(/##\[error\]|ERROR: Job failed/.test(line))timeline.push(["error",line.replace("##[error]",""),i+1]);
+    for(const [cls,title,weight,pattern] of RULES){
+      if(pattern.test(line)){
+        if(!found.has(cls))found.set(cls,{cls,title,score:weight,line:i+1,evidence:line.trim()});
+        break;
+      }
+    }
+  });
+  let findings=[...found.values()].sort((a,b)=>b.score-a.score||a.line-b.line);
+  const causal=findings.find(f=>["compile","dependency","config","permission","resource"].includes(f.cls));
+  findings.forEach(f=>{f.cascade=Boolean(causal&&f!==causal&&f.line>causal.line&&["test","lint"].includes(f.cls));if(f.cascade)f.score-=25;});
+  findings.sort((a,b)=>b.score-a.score);
+  const root=findings.find(f=>!f.cascade)||findings[0];
+  document.getElementById("statClass").textContent=root?root.cls:"clean";
+  document.getElementById("statScore").textContent=root?root.score:0;
+  document.getElementById("statSteps").textContent=Math.max(steps,1);
+  document.getElementById("statSecrets").textContent=secrets;
+  document.getElementById("summary").textContent=root?
+    root.title+" at line "+root.line+". "+findings.length+" finding(s) ranked, "+findings.filter(f=>f.cascade).length+" marked cascade.":
+    "No failure signal found. Check that the full failing job log was supplied.";
+  document.getElementById("causes").innerHTML=findings.length?findings.map(f=>
+    `<article class="cause${f.cascade?" cascade":""}"><span class="badge${f.cascade?" cascade":""}">${f.cls}${f.cascade?" cascade":""}</span>
+     <h3>${f.title}</h3><div class="bar"><i style="width:${f.score}%"></i></div>
+     <p>Score ${f.score}, first seen at line ${f.line}.</p><p class="evidence"></p></article>`).join("")
+    :"<p>No ranked causes. The log reads clean.</p>";
+  document.querySelectorAll(".evidence").forEach((el,i)=>{el.textContent=findings[i].evidence;});
+  document.getElementById("timeline").innerHTML=timeline.length?timeline.map(([kind,label,line])=>
+    `<li class="${kind}"><b>Line ${line}</b> </li>`).join(""):"<li>No step markers found.</li>";
+  document.querySelectorAll("#timeline li").forEach((el,i)=>{if(timeline[i])el.append(document.createTextNode(timeline[i][1]));});
+  const advice=root?(ADVICE[root.cls]||["Do not rerun unchanged. Fix the root cause first.",false]):["Nothing to rerun. The log reads clean.",true];
+  document.getElementById("rerun").innerHTML=`<span class="badge${advice[1]?" ok":""}">${advice[1]?"rerun reasonable":"fix first"}</span> `;
+  document.getElementById("rerun").append(document.createTextNode(advice[0]));
+}
+const logBox=document.getElementById("log");
+logBox.value=PRESETS.test;
+document.querySelectorAll("[data-preset]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-preset]").forEach(b=>b.setAttribute("aria-pressed","false"));
+  btn.setAttribute("aria-pressed","true");
+  logBox.value=PRESETS[btn.dataset.preset];
+  explain();
+}));
+document.getElementById("explain").addEventListener("click",explain);
+explain();
+</script>
+</body>
+</html>

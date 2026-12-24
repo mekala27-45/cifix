@@ -1,0 +1,6 @@
+Running with gitlab-runner 17.0.0 on runner-42
+section_start:1734900000:install
+Downloading packages from registry
+read ECONNRESET while downloading artifact bundle
+section_end:1734900060:install
+ERROR: Job failed: exit code 1
